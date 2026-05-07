@@ -1,0 +1,2 @@
+# nota-barang
+buat bapak
