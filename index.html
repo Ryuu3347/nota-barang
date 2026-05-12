@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Nota Putra Kranggan</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --p: #2c3e50; --s: #27ae60; --d: #e74c3c; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; }
+        
+        /* Layar Login */
+        #login-screen { position: fixed; inset: 0; background: var(--p); display: flex; align-items: center; justify-content: center; z-index: 9999; color: white; }
+        .login-card { background: white; padding: 30px; border-radius: 15px; color: #333; text-align: center; width: 300px; }
+
+        .header-bar { background: var(--p); color: white; padding: 15px; text-align: center; }
+        .container { max-width: 800px; margin: auto; padding: 15px; }
+        .tabs { display: flex; overflow-x: auto; gap: 10px; margin-bottom: 20px; padding-bottom: 5px; }
+        .tab-btn { padding: 10px 20px; border: none; background: #ddd; border-radius: 20px; cursor: pointer; white-space: nowrap; font-weight: bold; }
+        .tab-btn.active { background: var(--p); color: white; }
+        
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: none; }
+        .card.active { display: block; }
+        
+        /* UI Transaksi */
+        .search-area { position: relative; margin-bottom: 15px; }
+        input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; margin-bottom: 10px; }
+        .res-box { position: absolute; width: 100%; background: white; max-height: 250px; overflow-y: auto; border-radius: 8px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); z-index: 10; display: none; }
+        .res-item { padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; justify-content: space-between; }
+        
+        .btn { padding: 15px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; width: 100%; }
+        .btn-add { background: var(--s); }
+        .btn-pdf { background: var(--p); margin-top: 20px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { text-align: left; padding: 10px; font-size: 12px; color: #888; border-bottom: 2px solid #eee; }
+        td { padding: 12px 10px; border-bottom: 1px solid #f9f9f9; }
+
+        /* Histori Style */
+        .histori-item { border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        
+        #nota-pdf { display: none; padding: 30px; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-card">
+        <h3>Akses Terbatas</h3>
+        <p>Masukkan PIN Keamanan</p>
+        <input type="password" id="pin-input" placeholder="PIN" style="text-align: center;">
+        <button class="btn" style="background: var(--s)" onclick="cekLogin()">MASUK</button>
+    </div>
+</div>
+
+<div class="header-bar">
+    <h2 id="view-judul">PUTRA KRANGGAN MANDIRI</h2>
+</div>
+
+<div class="container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="tab('transaksi')">📝 Transaksi</button>
+        <button class="tab-btn" onclick="tab('histori')">📜 Histori</button>
+        <button class="tab-btn" onclick="tab('pengaturan')">⚙️ Pengaturan</button>
+    </div>
+
+    <div id="transaksi" class="card active">
+        <div class="search-area">
+            <input type="text" id="sInput" placeholder="Cari item (Android, TM, VGA...)" onkeyup="cari()">
+            <div id="resBox" class="res-box"></div>
+        </div>
+        
+        <div id="inputForm" style="display:none; background:#f0f7f4; padding:15px; border-radius:10px;">
+            <strong id="displayNama"></strong>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <input type="number" id="hHarga" readonly style="flex:1">
+                <input type="number" id="hQty" placeholder="Jumlah" inputmode="decimal" style="flex:1">
+            </div>
+            <input type="hidden" id="hNama">
+            <button class="btn btn-add" onclick="keKeranjang()">TAMBAH</button>
+        </div>
+
+        <table>
+            <thead><tr><th>ITEM</th><th>QTY</th><th>SUBTOTAL</th><th></th></tr></thead>
+            <tbody id="cartBody"></tbody>
+        </table>
+        <h2 id="totalDisplay" style="text-align:right; margin-top:20px;">Rp 0</h2>
+        <button class="btn btn-pdf" onclick="gasPDF()">SIMPAN & CETAK PDF</button>
+    </div>
+
+    <div id="histori" class="card">
+        <h3>Riwayat Nota Terakhir</h3>
+        <div id="historiList"></div>
+    </div>
+
+    <div id="pengaturan" class="card">
+        <h3>Pengaturan Keamanan</h3>
+        <label>PIN Baru</label>
+        <input type="text" id="newPin" placeholder="Default: 1234">
+        <hr>
+        <h3>Profil Toko</h3>
+        <label>Alamat/Kontak</label>
+        <input type="text" id="setSub" value="Jl. Ampel No. 53 Jatisampurna, Bekasi">
+        <button class="btn" style="background:var(--p)" onclick="saveConfig()">Simpan Perubahan</button>
+    </div>
+</div>
+
+<div id="nota-pdf">
+    <center>
+        <h2 style="margin:0">PUTRA KRANGGAN MANDIRI</h2>
+        <small id="pSub"></small>
+        <div style="border-bottom: 2px solid #000; margin: 10px 0;"></div>
+    </center>
+    <p style="font-size:12px">Tgl: <span id="pTgl"></span></p>
+    <table border="1" style="width:100%; border-collapse:collapse; font-size:12px">
+        <thead><tr><th>ITEM</th><th>QTY</th><th>HARGA</th><th>SUB</th></tr></thead>
+        <tbody id="pBody"></tbody>
+    </table>
+    <h3 style="text-align:right">TOTAL: <span id="pTotal"></span></h3>
+</div>
+
+<script>
+    // Database Harga 30 April 
+    const dbDefault = [
+        { n: "ANDROID A+++ 1 TBB", h: 420000 },
+        { n: "ANDROID A+++ 512 GB", h: 400000 },
+        { n: "ANDROID A+++ 256 GB", h: 328000 },
+        { n: "B PCB SAMSUNG FULL", h: 1210000 },
+        { n: "HP SUPER SEPOTONG", h: 3060000 },
+        { n: "HP A SUPER", h: 2810000 },
+        { n: "TM 1", h: 195000 },
+        { n: "BC", h: 190000 },
+        { n: "VGA CARD", h: 65000 },
+        { n: "MONITOR TABUNG", h: 55000 },
+        { n: "BATERAI HP", h: 58000 }
+    ];
+
+    let currentDB = JSON.parse(localStorage.getItem('db_final')) || dbDefault;
+    let keranjang = [];
+    let histori = JSON.parse(localStorage.getItem('histori_nota')) || [];
+
+    // FUNGSI KEAMANAN
+    function cekLogin() {
+        const pin = document.getElementById('pin-input').value;
+        const savedPin = localStorage.getItem('app_pin') || "1234";
+        if(pin === savedPin) {
+            document.getElementById('login-screen').style.display = 'none';
+        } else {
+            alert("PIN SALAH!");
+        }
+    }
+
+    function tab(id) {
+        document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        event.currentTarget.classList.add('active');
+        if(id === 'histori') renderHistori();
+    }
+
+    function saveConfig() {
+        const p = document.getElementById('newPin').value;
+        if(p) localStorage.setItem('app_pin', p);
+        localStorage.setItem('set_sub', document.getElementById('setSub').value);
+        alert("Pengaturan Berhasil Disimpan!");
+    }
+
+    function cari() {
+        let v = document.getElementById('sInput').value.toLowerCase();
+        let box = document.getElementById('resBox'); box.innerHTML = '';
+        if(v.length < 1) { box.style.display='none'; return; }
+        currentDB.filter(i => i.n.toLowerCase().includes(v)).forEach(item => {
+            let d = document.createElement('div'); d.className = 'res-item';
+            d.innerHTML = `<span>${item.n}</span><strong>Rp ${item.h.toLocaleString()}</strong>`;
+            d.onclick = () => {
+                document.getElementById('inputForm').style.display='block';
+                document.getElementById('displayNama').innerText = item.n;
+                document.getElementById('hNama').value = item.n;
+                document.getElementById('hHarga').value = item.h;
+                document.getElementById('resBox').style.display='none';
+                document.getElementById('sInput').value = '';
+                document.getElementById('hQty').focus();
+            };
+            box.appendChild(d);
+        });
+        box.style.display = 'block';
+    }
+
+    function keKeranjang() {
+        let n = document.getElementById('hNama').value, h = parseInt(document.getElementById('hHarga').value), q = parseFloat(document.getElementById('hQty').value);
+        if(!q) return; keranjang.push({ n, h, q, t: h*q }); renderCart();
+        document.getElementById('inputForm').style.display='none';
+    }
+
+    function renderCart() {
+        let b = document.getElementById('cartBody'), t = 0; b.innerHTML = '';
+        keranjang.forEach((item, i) => { t += item.t; b.innerHTML += `<tr><td>${item.n}</td><td>${item.q}</td><td>${item.t.toLocaleString()}</td><td onclick="hapus(${i})" style="color:red">✕</td></tr>`; });
+        document.getElementById('totalDisplay').innerText = "Rp " + t.toLocaleString();
+    }
+
+    function hapus(i) { keranjang.splice(i,1); renderCart(); }
+
+    function gasPDF() {
+        if(keranjang.length === 0) return;
+        const tgl = new Date().toLocaleString('id-ID');
+        const total = keranjang.reduce((a, b) => a + b.t, 0);
+        
+        // Simpan ke Histori
+        histori.unshift({ tgl, total, items: [...keranjang] });
+        localStorage.setItem('histori_nota', JSON.stringify(histori.slice(0, 20))); // Simpan 20 terakhir
+
+        document.getElementById('pTgl').innerText = tgl;
+        document.getElementById('pSub').innerText = localStorage.getItem('set_sub') || "Jl. Ampel No. 53 Bekasi";
+        let b = document.getElementById('pBody'); b.innerHTML = '';
+        keranjang.forEach(item => { b.innerHTML += `<tr><td>${item.n}</td><td>${item.q}</td><td>${item.h.toLocaleString()}</td><td style="text-align:right">${item.t.toLocaleString()}</td></tr>`; });
+        document.getElementById('pTotal').innerText = "Rp " + total.toLocaleString();
+        
+        let el = document.getElementById('nota-pdf'); el.style.display = 'block';
+        html2pdf().from(el).save(`Nota_${Date.now()}.pdf`).then(() => {
+            el.style.display = 'none';
+            keranjang = [];
+            renderCart();
+            alert("Nota Disimpan ke Histori & PDF!");
+        });
+    }
+
+    function renderHistori() {
+        const hList = document.getElementById('historiList');
+        hList.innerHTML = histori.length === 0 ? "<p>Belum ada riwayat nota.</p>" : "";
+        histori.forEach(h => {
+            hList.innerHTML += `
+                <div class="histori-item">
+                    <div>
+                        <small>${h.tgl}</small><br>
+                        <strong>Total: Rp ${h.total.toLocaleString()}</strong>
+                    </div>
+                    <button onclick="alert('Fitur cetak ulang bisa dikembangkan nanti')" style="background:#eee; border:none; padding:5px 10px; border-radius:5px">Detail</button>
+                </div>`;
+        });
+    }
+</script>
+</body>
+</html>
